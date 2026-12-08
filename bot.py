@@ -687,7 +687,6 @@ async def start_export_server() -> web.AppRunner:
     return runner
 
 async def main():
-    export_runner = await start_export_server()
     await init_db()
     scheduler.add_job(check_reminders, "interval", hours=1)
     scheduler.start()
