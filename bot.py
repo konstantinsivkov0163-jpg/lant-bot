@@ -559,10 +559,10 @@ async def main():
     scheduler.add_job(check_reminders, "interval", hours=1)
     scheduler.start()
     _health_runner = await _render_health_server()
-try:
-await dp.start_polling(bot)
-finally:
-await _health_runner.cleanup()
+    try:
+        await dp.start_polling(bot)
+    finally:
+        await _health_runner.cleanup()
 
 
 if __name__ == "__main__":
