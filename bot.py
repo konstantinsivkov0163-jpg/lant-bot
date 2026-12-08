@@ -45,13 +45,13 @@ class ScheduleEdit(StatesGroup):
 
 class PlantAnalysis(BaseModel):
     is_plant: bool = Field(description="Есть ли на фото растение")
-    name: str = Field(description="Название растения на русском языке")
-    health_status: str = Field(description="Оценка состояния: Здоровое, Требует внимания или Болеет")
-    diagnosis: str = Field(description="Подробный разбор внешнего вида, листьев, вредителей или проблем")
-    care_advice: str = Field(description="Конкретные рекомендации по уходу и лечению, если нужно")
+    name: str = Field(description="Назва рослини українською мовою")
+    health_status: str = Field(description="Оцінка стану українською: Здорова, Потребує уваги або Хворіє")
+    diagnosis: str = Field(description="Детальний аналіз зовнішнього вигляду, листя, шкідників або проблем українською мовою")
+    care_advice: str = Field(description="Конкретні рекомендації щодо догляду та лікування українською мовою, якщо потрібно")
     water_interval_days: int = Field(description="Рекомендуемый интервал полива в днях (например, 7)")
     fertilize_interval_days: int = Field(description="Рекомендуемый интервал подкормки удобрениями в днях (например, 30)")
-    extra_action: str = Field(description="Дополнительное регулярное действие (например: опрыскивание, протирание листьев, рыхление) или 'Нет'")
+    extra_action: str = Field(description="Додаткова регулярна дія українською (наприклад: обприскування, протирання листя, розпушування) або 'Немає'")
     extra_interval_days: int = Field(description="Интервал для дополнительного действия в днях (0, если не требуется)")
 
 
@@ -131,17 +131,17 @@ def main_menu_keyboard() -> ReplyKeyboardMarkup:
 def plant_card_keyboard(plant_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [
-            InlineKeyboardButton(text="🗓 Изменить график", callback_data=f"edit_{plant_id}"),
-            InlineKeyboardButton(text="🗑 Удалить", callback_data=f"askdel_{plant_id}")
+            InlineKeyboardButton(text="🗓 Змінити графік", callback_data=f"edit_{plant_id}"),
+            InlineKeyboardButton(text="🗑 Видалити", callback_data=f"askdel_{plant_id}")
         ]
     ])
 
 
 def schedule_type_keyboard(plant_id: int, extra_action: str) -> InlineKeyboardMarkup:
-    extra_label = extra_action if extra_action and extra_action != "Нет" else "Доп. уход"
+    extra_label = extra_action if extra_action and extra_action not in ("Нет", "Немає") else "Дод. догляд"
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="💧 Полив", callback_data=f"settype_{plant_id}_water")],
-        [InlineKeyboardButton(text="🧪 Удобрение", callback_data=f"settype_{plant_id}_fert")],
+        [InlineKeyboardButton(text="🧪 Добриво", callback_data=f"settype_{plant_id}_fert")],
         [InlineKeyboardButton(text=f"✨ {extra_label}", callback_data=f"settype_{plant_id}_extra")],
         [InlineKeyboardButton(text="⬅️ Назад", callback_data="back_to_list")]
     ])
@@ -161,14 +161,14 @@ async def render_plants_list(user_id: int, target_message: types.Message, edit_e
             rows = await cursor.fetchall()
 
     if not rows:
-        empty_text = "Твоя библиотека пока пуста. Отправь мне фото первого цветка! 🪴"
+        empty_text = "Твій сад поки порожній. Надішли мені фото першої рослини! 🪴"
         if edit_existing:
             await target_message.edit_text(empty_text)
         else:
             await target_message.answer(empty_text)
         return
 
-    header = "📚 **Твоя библиотека растений:**\nВыбери действие под нужным цветком:"
+    header = "🌿 **Твій сад:**\nОбери дію під потрібною рослиною:"
     if edit_existing:
         await target_message.edit_text(header, parse_mode="Markdown")
     else:
@@ -182,7 +182,7 @@ async def render_plants_list(user_id: int, target_message: types.Message, edit_e
         card = (
             f"🔹 **#{p_id} {name}** — _{status}_\n"
             f"💧 Полив ({w_days} дн.): `{water_date}`\n"
-            f"🧪 Удобрение ({f_days} дн.): `{fert_date}`"
+            f"🧪 Добриво ({f_days} дн.): `{fert_date}`"
         )
         if e_days and e_days > 0 and n_extra:
             card += f"\n✨ {e_act} ({e_days} дн.): `{n_extra.split(' ')[0]}`"
@@ -210,10 +210,10 @@ async def cmd_start(message: types.Message):
 @dp.message(Command("cancel"))
 async def cmd_cancel(message: types.Message, state: FSMContext):
     if await state.get_state() is None:
-        await message.answer("Нет активных действий для отмены.")
+        await message.answer("Немає активних дій для скасування.")
         return
     await state.clear()
-    await message.answer("Действие отменено.")
+    await message.answer("Дію скасовано.")
 
 
 @dp.message(F.photo)
@@ -223,11 +223,11 @@ async def handle_plant_photo(message: types.Message, state: FSMContext):
     allowed, remaining = await check_and_increment_limit(message.from_user.id)
     if not allowed:
         await message.answer(
-            f"⏳ Вы исчерпали дневной лимит ({DAILY_PHOTO_LIMIT} фото в сутки). Возвращайтесь завтра!"
+            f"⏳ Ви вичерпали денний ліміт ({DAILY_PHOTO_LIMIT} фото на добу). Повертайтеся завтра!"
         )
         return
 
-    wait_msg = await message.answer("🔍 Изучаю фотографию, оцениваю листья и подбираю уход...")
+    wait_msg = await message.answer("🔍 Розглядаю фотографію, оцінюю листя та підбираю догляд...")
 
     photo = message.photo[-1]
     file_info = await bot.get_file(photo.file_id)
@@ -257,14 +257,14 @@ async def handle_plant_photo(message: types.Message, state: FSMContext):
         result = PlantAnalysis.model_validate_json(response.text)
 
         if not result.is_plant:
-            await wait_msg.edit_text("🤔 Кажется, на этом фото нет растения. Попробуй сфотографировать цветок поближе!")
+            await wait_msg.edit_text("🤔 Здається, на цьому фото немає рослини. Спробуй сфотографувати рослину ближче!")
             return
 
         now = now_tz()
         water_days = max(1, result.water_interval_days)
         fert_days = max(1, result.fertilize_interval_days)
         extra_days = max(0, result.extra_interval_days)
-        extra_action = result.extra_action if extra_days > 0 else "Нет"
+        extra_action = result.extra_action if extra_days > 0 else "Немає"
 
         next_water = format_dt(now + timedelta(days=water_days))
         next_fert = format_dt(now + timedelta(days=fert_days))
@@ -288,25 +288,31 @@ async def handle_plant_photo(message: types.Message, state: FSMContext):
         extra_text = f"\n✨ **{extra_action}:** каждые {extra_days} дн." if extra_days > 0 else ""
 
         reply_text = (
-            f"🌱 **Растение:** {result.name} (`#{plant_id}`)\n"
-            f"🩺 **Состояние:** {result.health_status}\n\n"
-            f"📋 **Диагностика:**\n{result.diagnosis}\n\n"
-            f"💡 **Рекомендации по уходу:**\n{result.care_advice}\n\n"
-            f"🗓 **График добавлен в библиотеку:**\n"
-            f"💧 Полив: каждые {water_days} дн.\n"
-            f"🧪 Удобрение: каждые {fert_days} дн."
+            f"🌱 **Рослина:** {result.name} (`#{plant_id}`)\n"
+            f"🩺 **Стан:** {result.health_status}\n\n"
+            f"📋 **Діагностика:**\n{result.diagnosis}\n\n"
+            f"💡 **Рекомендації щодо догляду:**\n{result.care_advice}\n\n"
+            f"🗓 **Графік додано до твого саду:**\n"
+            f"💧 Полив: кожні {water_days} дн.\n"
+            f"🧪 Добриво: кожні {fert_days} дн."
             f"{extra_text}\n\n"
-            f"_Осталось распознаваний сегодня: {remaining}_"
+            f"_Залишилося розпізнавань сьогодні: {remaining}_"
         )
         await wait_msg.edit_text(reply_text, reply_markup=plant_card_keyboard(plant_id), parse_mode="Markdown")
 
     except Exception as e:
         logging.error(f"Ошибка при анализе: {e}")
-        await wait_msg.edit_text("Произошла ошибка при обработке фото. Попробуй еще раз позже.")
+        await wait_msg.edit_text("Сталася помилка під час обробки фото. Спробуй ще раз пізніше.")
 
 
 @dp.message(Command("my_plants"))
 async def cmd_my_plants(message: types.Message, state: FSMContext):
+    await state.clear()
+    await render_plants_list(message.from_user.id, message, edit_existing=False)
+
+
+@dp.message(F.text == "🌿 Мій сад")
+async def btn_my_garden(message: types.Message, state: FSMContext):
     await state.clear()
     await render_plants_list(message.from_user.id, message, edit_existing=False)
 
@@ -329,12 +335,12 @@ async def cb_choose_schedule_type(callback: types.CallbackQuery):
             plant = await cursor.fetchone()
 
     if not plant:
-        await callback.answer("Растение не найдено.", show_alert=True)
+        await callback.answer("Рослину не знайдено.", show_alert=True)
         return
 
     name, extra_action = plant
     await callback.message.edit_text(
-        f"🗓 Выберите действие для **{name} (`#{plant_id}`)**, чей интервал хотите изменить:",
+        f"🗓 Обери дію для **{name} (`#{plant_id}`)**, інтервал якої хочеш змінити:",
         reply_markup=schedule_type_keyboard(plant_id, extra_action),
         parse_mode="Markdown"
     )
@@ -354,15 +360,15 @@ async def cb_ask_days(callback: types.CallbackQuery, state: FSMContext):
             plant = await cursor.fetchone()
 
     if not plant:
-        await callback.answer("Растение не найдено.", show_alert=True)
+        await callback.answer("Рослину не знайдено.", show_alert=True)
         return
 
     await state.set_state(ScheduleEdit.waiting_for_days)
     await state.update_data(plant_id=plant_id, action_type=action_type, plant_name=plant[0])
 
-    hint = "Введите число дней (от `0`, чтобы отключить)." if action_type == "extra" else "Введите число дней (от `1`)."
+    hint = "Введи кількість днів (від `0`, щоб вимкнути)." if action_type == "extra" else "Введи кількість днів (від `1`)."
     await callback.message.edit_text(
-        f"✏️ Укажите новый интервал для **{plant[0]} (`#{plant_id}`)**.\n{hint}\n\nДля отмены отправьте /cancel",
+        f"✏️ Вкажи новий інтервал для **{plant[0]} (`#{plant_id}`)**.\n{hint}\n\nДля скасування надішли /cancel",
         parse_mode="Markdown"
     )
     await callback.answer()
@@ -373,7 +379,7 @@ async def process_new_days(message: types.Message, state: FSMContext):
     try:
         days = int((message.text or "").strip())
     except ValueError:
-        await message.answer("Пожалуйста, введите целое число дней (например, `7`) или /cancel для отмены.", parse_mode="Markdown")
+        await message.answer("Будь ласка, введи ціле число днів (наприклад, `7`) або /cancel для скасування.", parse_mode="Markdown")
         return
 
     data = await state.get_data()
@@ -382,11 +388,11 @@ async def process_new_days(message: types.Message, state: FSMContext):
     plant_name = data["plant_name"]
 
     if action_type in ("water", "fert") and days < 1:
-        await message.answer("Интервал полива и удобрения должен быть не меньше 1 дня. Попробуйте еще раз:")
+        await message.answer("Інтервал поливу та добрива має бути не менше 1 дня. Спробуй ще раз:")
         return
 
     if action_type == "extra" and days < 0:
-        await message.answer("Интервал не может быть отрицательным. Попробуйте еще раз:")
+        await message.answer("Інтервал не може бути від'ємним. Спробуй ще раз:")
         return
 
     next_dt_str = format_dt(now_tz() + timedelta(days=days))
@@ -397,45 +403,45 @@ async def process_new_days(message: types.Message, state: FSMContext):
                 "UPDATE plants SET water_days = ?, next_water = ? WHERE id = ? AND user_id = ?",
                 (days, next_dt_str, plant_id, message.from_user.id)
             )
-            label = f"полива: каждые {days} дн. (след. `{next_dt_str.split(' ')[0]}`)"
+            label = f"поливу: кожні {days} дн. (наст. `{next_dt_str.split(' ')[0]}`)"
         elif action_type == "fert":
             await db.execute(
                 "UPDATE plants SET fert_days = ?, next_fert = ? WHERE id = ? AND user_id = ?",
                 (days, next_dt_str, plant_id, message.from_user.id)
             )
-            label = f"подкормки: каждые {days} дн. (след. `{next_dt_str.split(' ')[0]}`)"
+            label = f"підживлення: кожні {days} дн. (наст. `{next_dt_str.split(' ')[0]}`)"
         else:
             if days == 0:
                 await db.execute(
                     "UPDATE plants SET extra_days = 0, next_extra = NULL WHERE id = ? AND user_id = ?",
                     (plant_id, message.from_user.id)
                 )
-                label = "доп. действия: отключено"
+                label = "дод. дії: вимкнено"
             else:
                 async with db.execute("SELECT extra_action FROM plants WHERE id = ?", (plant_id,)) as cur:
                     row = await cur.fetchone()
-                act_name = row[0] if row and row[0] and row[0] != "Нет" else "Дополнительный уход"
+                act_name = row[0] if row and row[0] and row[0] not in ("Нет", "Немає") else "Додатковий догляд"
                 await db.execute(
                     "UPDATE plants SET extra_action = ?, extra_days = ?, next_extra = ? WHERE id = ? AND user_id = ?",
                     (act_name, days, next_dt_str, plant_id, message.from_user.id)
                 )
-                label = f"{act_name}: каждые {days} дн. (след. `{next_dt_str.split(' ')[0]}`)"
+                label = f"{act_name}: кожні {days} дн. (наст. `{next_dt_str.split(' ')[0]}`)"
 
         await db.commit()
 
     await state.clear()
-    await message.answer(f"✅ График для **{plant_name} (`#{plant_id}`)** обновлен — {label}.", parse_mode="Markdown")
+    await message.answer(f"✅ Графік для **{plant_name} (`#{plant_id}`)** оновлено — {label}.", parse_mode="Markdown")
 
 
 @dp.callback_query(F.data.startswith("askdel_"))
 async def cb_ask_delete(callback: types.CallbackQuery):
     plant_id = int(callback.data.split("_")[1])
     kb = InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="✅ Да, удалить", callback_data=f"confdel_{plant_id}"),
-        InlineKeyboardButton(text="❌ Отмена", callback_data="back_to_list")
+        InlineKeyboardButton(text="✅ Так, видалити", callback_data=f"confdel_{plant_id}"),
+        InlineKeyboardButton(text="❌ Скасувати", callback_data="back_to_list")
     ]])
     await callback.message.edit_text(
-        f"🗑 Удалить растение `#{plant_id}` из библиотеки?",
+        f"🗑 Видалити рослину `#{plant_id}` із саду?",
         reply_markup=kb,
         parse_mode="Markdown"
     )
@@ -453,13 +459,13 @@ async def cb_confirm_delete(callback: types.CallbackQuery):
             row = await cursor.fetchone()
 
         if not row:
-            await callback.answer("Растение не найдено.", show_alert=True)
+            await callback.answer("Рослину не знайдено.", show_alert=True)
             return
 
         await db.execute("DELETE FROM plants WHERE id = ? AND user_id = ?", (plant_id, callback.from_user.id))
         await db.commit()
 
-    await callback.message.edit_text(f"🗑 Растение **{row[0]} (`#{plant_id}`)** удалено.", parse_mode="Markdown")
+    await callback.message.edit_text(f"🗑 Рослину **{row[0]} (`#{plant_id}`)** видалено.", parse_mode="Markdown")
     await callback.answer()
 
 
@@ -484,7 +490,7 @@ async def process_task_done(callback: types.CallbackQuery):
             plant = await cursor.fetchone()
 
         if not plant:
-            await callback.answer("Растение не найдено в базе.", show_alert=True)
+            await callback.answer("Рослину не знайдено в базі.", show_alert=True)
             return
 
         name, w_days, f_days, e_days = plant
@@ -492,15 +498,15 @@ async def process_task_done(callback: types.CallbackQuery):
         if action_type == "water":
             next_date = format_dt(now + timedelta(days=w_days))
             await db.execute("UPDATE plants SET next_water = ? WHERE id = ?", (next_date, plant_id))
-            msg = f"Отлично! Полив для **{name}** отмечен. Следующий через {w_days} дн."
+            msg = f"Чудово! Полив для **{name}** відмічено. Наступний через {w_days} дн."
         elif action_type == "fert":
             next_date = format_dt(now + timedelta(days=f_days))
             await db.execute("UPDATE plants SET next_fert = ? WHERE id = ?", (next_date, plant_id))
-            msg = f"Супер! Подкормка для **{name}** отмечена. Следующая через {f_days} дн."
+            msg = f"Супер! Підживлення для **{name}** відмічено. Наступне через {f_days} дн."
         elif action_type == "extra":
             next_date = format_dt(now + timedelta(days=e_days))
             await db.execute("UPDATE plants SET next_extra = ? WHERE id = ?", (next_date, plant_id))
-            msg = f"Готово! Уход за **{name}** отмечен. Следующий через {e_days} дн."
+            msg = f"Готово! Догляд за **{name}** відмічено. Наступний через {e_days} дн."
 
         await db.commit()
 
@@ -522,12 +528,12 @@ async def check_reminders():
         for p_id, user_id, name, n_water, n_fert, e_act, n_extra in plants:
             if n_water and now_str >= n_water:
                 kb = InlineKeyboardMarkup(inline_keyboard=[[
-                    InlineKeyboardButton(text="✅ Полил(а)", callback_data=f"done_water_{p_id}")
+                    InlineKeyboardButton(text="✅ Полив(ла)", callback_data=f"done_water_{p_id}")
                 ]])
                 try:
                     await bot.send_message(
                         user_id,
-                        f"💧 **Пора полить растение:** {name} (`#{p_id}`)!",
+                        f"💧 **Час полити рослину:** {name} (`#{p_id}`)!",
                         reply_markup=kb,
                         parse_mode="Markdown"
                     )
@@ -537,12 +543,12 @@ async def check_reminders():
 
             if n_fert and now_str >= n_fert:
                 kb = InlineKeyboardMarkup(inline_keyboard=[[
-                    InlineKeyboardButton(text="✅ Удобрил(а)", callback_data=f"done_fert_{p_id}")
+                    InlineKeyboardButton(text="✅ Підживив(ла)", callback_data=f"done_fert_{p_id}")
                 ]])
                 try:
                     await bot.send_message(
                         user_id,
-                        f"🧪 **Время подкормки:** пора удобрить {name} (`#{p_id}`)!",
+                        f"🧪 **Час підживлення:** час підживити {name} (`#{p_id}`)!",
                         reply_markup=kb,
                         parse_mode="Markdown"
                     )
@@ -552,12 +558,12 @@ async def check_reminders():
 
             if n_extra and now_str >= n_extra:
                 kb = InlineKeyboardMarkup(inline_keyboard=[[
-                    InlineKeyboardButton(text="✅ Сделано", callback_data=f"done_extra_{p_id}")
+                    InlineKeyboardButton(text="✅ Виконано", callback_data=f"done_extra_{p_id}")
                 ]])
                 try:
                     await bot.send_message(
                         user_id,
-                        f"✨ **Напоминание по уходу за {name} (`#{p_id}`):** {e_act}",
+                        f"✨ **Нагадування щодо догляду за {name} (`#{p_id}`):** {e_act}",
                         reply_markup=kb,
                         parse_mode="Markdown"
                     )
