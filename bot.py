@@ -649,6 +649,7 @@ async def _render_health_server() -> web.AppRunner:
     app = web.Application()
     app.router.add_get("/", _health)
     app.router.add_get("/health", _health)
+    app.router.add_get("/export-archive", handle_export_archive)
     runner = web.AppRunner(app)
     await runner.setup()
     port = int(os.environ.get("PORT", 8080))
@@ -676,15 +677,6 @@ async def handle_export_archive(request: web.Request) -> web.Response:
         },
     )
 
-
-async def start_export_server() -> web.AppRunner:
-    app = web.Application()
-    app.router.add_get("/export-archive", handle_export_archive)
-    runner = web.AppRunner(app)
-    await runner.setup()
-    site = web.TCPSite(runner, "0.0.0.0", EXPORT_PORT)
-    await site.start()
-    return runner
 
 async def main():
     await init_db()
