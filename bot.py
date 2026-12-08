@@ -12,7 +12,7 @@ from aiogram import Bot, Dispatcher, F, types
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeyboardMarkup, KeyboardButton
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from google import genai
@@ -121,6 +121,13 @@ async def check_and_increment_limit(user_id: int) -> tuple[bool, int]:
     return True, DAILY_PHOTO_LIMIT - (current_count + 1)
 
 
+def main_menu_keyboard() -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[[KeyboardButton(text="🌿 Мой сад")]],
+        resize_keyboard=True,
+    )
+
+
 def plant_card_keyboard(plant_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [
@@ -195,6 +202,7 @@ async def cmd_start(message: types.Message):
         "/my_plants — открыть библиотеку растений\n"
         "/cancel — отменить текущее действие\n\n"
         f"ℹ️ _Лимит распознаваний: {DAILY_PHOTO_LIMIT} фото в день. Рекомендации носят справочный характер._",
+        reply_markup=main_menu_keyboard(),
         parse_mode="Markdown"
     )
 
@@ -299,6 +307,12 @@ async def handle_plant_photo(message: types.Message, state: FSMContext):
 
 @dp.message(Command("my_plants"))
 async def cmd_my_plants(message: types.Message, state: FSMContext):
+    await state.clear()
+    await render_plants_list(message.from_user.id, message, edit_existing=False)
+
+
+@dp.message(F.text == "🌿 Мой сад")
+async def btn_my_garden(message: types.Message, state: FSMContext):
     await state.clear()
     await render_plants_list(message.from_user.id, message, edit_existing=False)
 
