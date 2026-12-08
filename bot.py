@@ -1,3 +1,5 @@
+import tarfile
+import io
 import asyncio
 import logging
 import os
