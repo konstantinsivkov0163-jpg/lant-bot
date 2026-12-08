@@ -147,6 +147,48 @@ def schedule_type_keyboard(plant_id: int, extra_action: str) -> InlineKeyboardMa
     ])
 
 
+def format_days_until(next_dt_str: str | None) -> str:
+    if not next_dt_str:
+        return "не вказано"
+    try:
+        target_dt = datetime.strptime(next_dt_str, "%Y-%m-%d %H:%M").replace(tzinfo=TZ)
+    except ValueError:
+        return next_dt_str.split(" ")[0]
+    today_date = now_tz().date()
+    target_date = target_dt.date()
+    diff_days = (target_date - today_date).days
+    if diff_days > 0:
+        return f"через {diff_days} дн. (`{target_date.isoformat()}`)"
+    if diff_days == 0:
+        return f"**сьогодні** (`{target_date.isoformat()}`)"
+    return f"**прострочено на {abs(diff_days)} дн.** (`{target_date.isoformat()}`)"
+
+
+async def render_watering_schedule(user_id: int, target_message: types.Message):
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute(
+            """
+            SELECT id, name, water_days, next_water
+            FROM plants
+            WHERE user_id = ?
+            ORDER BY id ASC
+            """,
+            (user_id,)
+        ) as cursor:
+            rows = await cursor.fetchall()
+
+    if not rows:
+        await target_message.answer("Твій сад поки порожній. Надішли фото рослини, щоб почати відлік поливу! 🪴")
+        return
+
+    lines = ["💧 **Графік поливу (відлік від дня додавання / останнього поливу):**\n"]
+    for p_id, name, w_days, n_water in rows:
+        status_str = format_days_until(n_water)
+        lines.append(f"• **{name}** (`#{p_id}`, кожні {w_days} дн.) — {status_str}")
+
+    await target_message.answer("\n".join(lines), parse_mode="Markdown")
+
+
 async def render_plants_list(user_id: int, target_message: types.Message, edit_existing: bool = False):
     async with aiosqlite.connect(DB_PATH) as db:
         async with db.execute(
@@ -315,6 +357,12 @@ async def cmd_my_plants(message: types.Message, state: FSMContext):
 async def btn_my_garden(message: types.Message, state: FSMContext):
     await state.clear()
     await render_plants_list(message.from_user.id, message, edit_existing=False)
+
+
+@dp.message(F.text == "💧 Полив")
+async def btn_watering_schedule(message: types.Message, state: FSMContext):
+    await state.clear()
+    await render_watering_schedule(message.from_user.id, message)
 
 
 @dp.message(F.text == "🌿 Мой сад")
@@ -533,11 +581,12 @@ async def check_reminders():
                 try:
                     await bot.send_message(
                         user_id,
-                        f"💧 **Час полити рослину:** {name} (`#{p_id}`)!",
+                        f"💧 **Сьогодні день поливу рослини {name}** (`#{p_id}`)! Не забудь полити та натиснути кнопку нижче.",
                         reply_markup=kb,
                         parse_mode="Markdown"
                     )
-                    await db.execute("UPDATE plants SET next_water = ? WHERE id = ?", (snooze_str, p_id))
+                    remind_again_str = format_dt(now + timedelta(hours=12))
+                    await db.execute("UPDATE plants SET next_water = ? WHERE id = ?", (remind_again_str, p_id))
                 except Exception as e:
                     logging.error(f"Не удалось отправить уведомление (полив): {e}")
 
