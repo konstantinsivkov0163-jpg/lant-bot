@@ -1,0 +1,7 @@
+aiogram==3.*
+google-genai
+apscheduler
+pydantic
+aiosqlite
+python-dotenv
+tzdata
