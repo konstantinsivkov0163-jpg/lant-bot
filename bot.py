@@ -554,6 +554,24 @@ async def check_reminders():
         await db.commit()
 
 
+import os
+from aiohttp import web
+
+
+async def _render_health_server() -> web.AppRunner:
+    async def _health(request: web.Request) -> web.Response:
+        return web.Response(text="OK", status=200)
+
+    app = web.Application()
+    app.router.add_get("/", _health)
+    app.router.add_get("/health", _health)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    port = int(os.environ.get("PORT", 8080))
+    await web.TCPSite(runner, host="0.0.0.0", port=port).start()
+    return runner
+
+
 async def main():
     await init_db()
     scheduler.add_job(check_reminders, "interval", hours=1)
@@ -568,17 +586,3 @@ async def main():
 if __name__ == "__main__":
     asyncio.run(main())
 
-import os
-from aiohttp import web
-
-async def _render_health_server() -> web.AppRunner:
-    async def _health(request: web.Request) -> web.Response:
-        return web.Response(text="OK", status=200)
-    app = web.Application()
-    app.router.add_get("/", _health)
-    app.router.add_get("/health", _health)
-    runner = web.AppRunner(app)
-    await runner.setup()
-    port = int(os.environ.get("PORT", 8080))
-    await web.TCPSite(runner, host="0.0.0.0", port=port).start()
-    return runner
