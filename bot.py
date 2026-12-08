@@ -23,6 +23,10 @@ load_dotenv()
 TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 DB_PATH = os.getenv("DB_PATH", "data/plants.db")
+PHOTO_DB_PATH = os.getenv("PHOTO_DB_PATH", "data/photo_archive.db")
+PHOTOS_DIR = os.getenv("PHOTOS_DIR", "data/photos")
+EXPORT_TOKEN = os.getenv("EXPORT_TOKEN", "")
+EXPORT_PORT = int(os.getenv("PORT", "10000"))
 DAILY_PHOTO_LIMIT = int(os.getenv("DAILY_PHOTO_LIMIT", "10"))
 BOT_TIMEZONE = os.getenv("BOT_TIMEZONE", "Europe/Kyiv")
 ADMIN_ID_RAW = os.getenv("ADMIN_ID", "").strip()
@@ -650,7 +654,37 @@ async def _render_health_server() -> web.AppRunner:
     port = int(os.environ.get("PORT", 8080))
     await web.TCPSite(runner, host="0.0.0.0", port=port).start()
     return runner
+async def handle_export_archive(request: web.Request) -> web.Response:
+    token = request.headers.get("X-Export-Token") or request.query.get("token", "")
+    if not EXPORT_TOKEN or token != EXPORT_TOKEN:
+        return web.Response(status=401, text="Unauthorized")
 
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+        if os.path.exists(PHOTO_DB_PATH):
+            tar.add(PHOTO_DB_PATH, arcname="photo_archive.db")
+        if os.path.isdir(PHOTOS_DIR):
+            tar.add(PHOTOS_DIR, arcname="photos")
+    buf.seek(0)
+
+    return web.Response(
+        body=buf.getvalue(),
+        status=200,
+        headers={
+            "Content-Type": "application/gzip",
+            "Content-Disposition": 'attachment; filename="plant_bot_export.tar.gz"',
+        },
+    )
+
+
+async def start_export_server() -> web.AppRunner:
+    app = web.Application()
+    app.router.add_get("/export-archive", handle_export_archive)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "0.0.0.0", EXPORT_PORT)
+    await site.start()
+    return runner
 
 async def main():
     await init_db()
