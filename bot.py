@@ -25,6 +25,8 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 DB_PATH = os.getenv("DB_PATH", "data/plants.db")
 DAILY_PHOTO_LIMIT = int(os.getenv("DAILY_PHOTO_LIMIT", "10"))
 BOT_TIMEZONE = os.getenv("BOT_TIMEZONE", "Europe/Kyiv")
+ADMIN_ID_RAW = os.getenv("ADMIN_ID", "").strip()
+ADMIN_ID = int(ADMIN_ID_RAW) if ADMIN_ID_RAW.isdigit() else None
 
 if not TELEGRAM_TOKEN or not GEMINI_API_KEY:
     raise RuntimeError("Не заданы TELEGRAM_TOKEN или GEMINI_API_KEY в файле .env или переменных окружения")
@@ -88,6 +90,12 @@ async def init_db():
                 usage_date TEXT,
                 photo_count INTEGER DEFAULT 0,
                 PRIMARY KEY (user_id, usage_date)
+            )
+        """)
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                user_id INTEGER PRIMARY KEY,
+                first_seen TEXT
             )
         """)
         await db.commit()
@@ -241,6 +249,12 @@ async def render_plants_list(user_id: int, target_message: types.Message, edit_e
 @dp.message(Command("start"))
 async def cmd_start(message: types.Message, state: FSMContext):
     await state.clear()
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "INSERT OR IGNORE INTO users (user_id, first_seen) VALUES (?, ?)",
+            (message.from_user.id, format_dt(now_tz())),
+        )
+        await db.commit()
     await message.answer(
         "Вітаю у твоєму зеленому просторі! 🌱\n\nЯ допоможу розпізнати рослину за фото, оцінити її стан і підказати, як за нею доглядати. Кожна додана рослина потрапляє до твого саду, а відлік поливу починається з дня її додавання або останнього поливу.\n\n**Що можна зробити вже зараз:**\n• Надіслати фото рослини просто в чат або натиснути **«📸 Додати рослину»**\n• Переглянути свої квіти через **«🌿 Мій сад»**\n• Перевірити дні до наступного поливу в **«💧 Полив»** (у день поливу я надішлю нагадування!)",
         reply_markup=main_menu_keyboard(),
@@ -657,6 +671,28 @@ async def btn_add_plant(message: types.Message, state: FSMContext):
     await message.answer(
         "📸 Надішли фото рослини у чат — я визначу вид, оціню стан, складу графік догляду та додам її до твого саду.",
         reply_markup=main_menu_keyboard(),
+    )
+
+
+
+
+@dp.message(Command("stats"))
+async def cmd_stats(message: types.Message):
+    if ADMIN_ID is None or message.from_user.id != ADMIN_ID:
+        return
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute("SELECT COUNT(*) FROM users") as c:
+            total_users = (await c.fetchone())[0]
+        async with db.execute("SELECT COUNT(DISTINCT user_id) FROM plants") as c:
+            active_users = (await c.fetchone())[0]
+        async with db.execute("SELECT COUNT(*) FROM plants") as c:
+            total_plants = (await c.fetchone())[0]
+    await message.answer(
+        "📊 **Статистика бота**\n"
+        f"• Всього користувачів (`/start`): **{total_users}**\n"
+        f"• Користувачів з рослинами: **{active_users}**\n"
+        f"• Усього рослин у базі: **{total_plants}**",
+        parse_mode="Markdown",
     )
 
 
