@@ -123,11 +123,17 @@ async def check_and_increment_limit(user_id: int) -> tuple[bool, int]:
 
 def main_menu_keyboard() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
-        keyboard=[[KeyboardButton(text="🌿 Мой сад")]],
+        keyboard=[
+            [
+                KeyboardButton(text="🌿 Мій сад"),
+                KeyboardButton(text="💧 Полив"),
+            ],
+            [
+                KeyboardButton(text="📸 Додати рослину"),
+            ],
+        ],
         resize_keyboard=True,
     )
-
-
 def plant_card_keyboard(plant_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [
@@ -650,6 +656,17 @@ async def main():
         await dp.start_polling(bot)
     finally:
         await _health_runner.cleanup()
+
+
+
+
+@dp.message(F.text == "📸 Додати рослину")
+async def btn_add_plant(message: types.Message, state: FSMContext):
+    await state.clear()
+    await message.answer(
+        "📸 Надішли фото рослини у чат — я визначу вид, оціню стан, складу графік догляду та додам її до твого саду.",
+        reply_markup=main_menu_keyboard(),
+    )
 
 
 if __name__ == "__main__":
