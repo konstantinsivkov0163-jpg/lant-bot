@@ -239,22 +239,13 @@ async def render_plants_list(user_id: int, target_message: types.Message, edit_e
 
 
 @dp.message(Command("start"))
-async def cmd_start(message: types.Message):
+async def cmd_start(message: types.Message, state: FSMContext):
+    await state.clear()
     await message.answer(
-        "Привет! Я твой ботанический ассистент 🌿\n\n"
-        "📸 **Отправь фото растения**, чтобы:\n"
-        "1. Определить его вид.\n"
-        "2. Оценить состояние и возможные проблемы.\n"
-        "3. Получить план ухода и добавить цветок в личную библиотеку.\n\n"
-        "**Команды:**\n"
-        "/my_plants — открыть библиотеку растений\n"
-        "/cancel — отменить текущее действие\n\n"
-        f"ℹ️ _Лимит распознаваний: {DAILY_PHOTO_LIMIT} фото в день. Рекомендации носят справочный характер._",
+        "Вітаю у твоєму зеленому просторі! 🌱\n\nЯ допоможу розпізнати рослину за фото, оцінити її стан і підказати, як за нею доглядати. Кожна додана рослина потрапляє до твого саду, а відлік поливу починається з дня її додавання або останнього поливу.\n\n**Що можна зробити вже зараз:**\n• Надіслати фото рослини просто в чат або натиснути **«📸 Додати рослину»**\n• Переглянути свої квіти через **«🌿 Мій сад»**\n• Перевірити дні до наступного поливу в **«💧 Полив»** (у день поливу я надішлю нагадування!)",
         reply_markup=main_menu_keyboard(),
-        parse_mode="Markdown"
+        parse_mode="Markdown",
     )
-
-
 @dp.message(Command("cancel"))
 async def cmd_cancel(message: types.Message, state: FSMContext):
     if await state.get_state() is None:
